@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unduhin Web — Konverter & Pengunduh YouTube</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter (Mirip San Francisco untuk keterbacaan UI modern) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'San Francisco', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        glass: {
+                            surface: 'rgba(255, 255, 255, 0.05)',
+                            surfaceHover: 'rgba(255, 255, 255, 0.09)',
+                            border: 'rgba(255, 255, 255, 0.12)',
+                            highlight: 'rgba(255, 255, 255, 0.2)',
+                        }
+                    },
+                    animation: {
+                        'fade-in-up': 'fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'pulse-slow': 'pulse 6s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeInUp: {
+                            '0%': { opacity: '0', transform: 'translateY(14px) scale(0.98)' },
+                            '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Latar belakang ambient mesh gradient bernuansa dark liquid glass */
+        body {
+            background-color: #070709;
+            background-image: 
+                radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.12) 0px, transparent 50%),
+                radial-gradient(at 85% 20%, rgba(168, 85, 247, 0.12) 0px, transparent 50%),
+                radial-gradient(at 50% 90%, rgba(236, 72, 153, 0.08) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: #f4f4f5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Efek Liquid Glass (Glassmorphism halus) */
+        .liquid-card {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 
+                0 20px 40px -15px rgba(0, 0, 0, 0.6),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+        }
+
+        .liquid-input {
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s ease;
+        }
+        .liquid-input:focus-within {
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow: 
+                inset 0 2px 6px rgba(0, 0, 0, 0.3),
+                0 0 0 3px rgba(56, 189, 248, 0.15);
+        }
+
+        /* Scrollbar halus */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between px-4 py-8 sm:py-12 selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- Container Utama -->
+    <main class="w-full max-w-2xl mx-auto flex flex-col gap-6">
+
+        <!-- 1. Header Ringkas -->
+        <header class="text-center space-y-2.5 px-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-medium tracking-wide text-zinc-300 backdrop-blur-md mb-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
+                Prototipe UI • Frontend Saja
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+                Unduhin <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-indigo-300 to-purple-300">Web</span>
+            </h1>
+            <p class="text-sm sm:text-base text-zinc-400 max-w-md mx-auto leading-relaxed">
+                Konversi &amp; unduh video (MP4) atau audio (MP3) dari tautan YouTube dengan cepat dan bersih.
+            </p>
+        </header>
+
+        <!-- 2. Kartu Input Tautan YouTube -->
+        <section class="liquid-card rounded-3xl p-4 sm:p-6 space-y-4">
+            <form id="linkForm" class="space-y-3" novalidate>
+                <label for="youtubeUrl" class="sr-only">Tautan YouTube</label>
+                
+                <!-- Kolom Input + Tombol Tempel -->
+                <div class="liquid-input rounded-2xl flex items-center gap-2 p-2 pl-3.5">
+                    <!-- Ikon Link -->
+                    <svg class="w-5 h-5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                    </svg>
+
+                    <input 
+                        type="url" 
+                        id="youtubeUrl" 
+                        placeholder="Tempel tautan YouTube di sini..." 
+                        autocomplete="off"
+                        class="w-full bg-transparent text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none py-1.5"
+                    />
+
+                    <!-- Tombol Hapus (muncul saat ada teks) -->
+                    <button 
+                        type="button" 
+                        id="clearBtn" 
+                        title="Hapus tautan"
+                        class="hidden p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+
+                    <!-- Tombol Tempel Clipboard -->
+                    <button 
+                        type="button" 
+                        id="pasteBtn"
+                        class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-200 bg-white/10 hover:bg-white/15 border border-white/10 active:scale-95 transition-all"
+                    >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+                        </svg>
+                        <span>Tempel</span>
+                    </button>
+                </div>
+
+                <!-- Baris Tombol Proses & Demo Cepat -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <!-- Contoh Tombol Cepat -->
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="text-zinc-500">Coba cepat:</span>
+                        <button 
+                            type="button" 
+                            id="demoNinaBtn"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white transition-all active:scale-95"
+                        >
+                            <span>🎵</span>
+                            <span>Nina Bobo (Demo)</span>
+                        </button>
+                    </div>
+
+                    <!-- Tombol Proses Link -->
+                    <button 
+                        type="submit" 
+                        id="processBtn"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-medium text-zinc-950 bg-white hover:bg-zinc-200 active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(255,255,255,0.18)] disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                        <span id="processBtnText">Proses Link</span>
+                        <svg id="processBtnIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                        </svg>
+                        <!-- Spinner (hidden by default) -->
+                        <svg id="processSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Pesan Feedback / Toast Inline -->
+            <div id="inlineFeedback" class="hidden text-xs rounded-xl px-3.5 py-2.5 border transition-all"></div>
+        </section>
+
+        <!-- 3. Kartu Pratinjau Video & Pengaturan Unduhan (Muncul setelah link diproses) -->
+        <section id="resultSection" class="hidden liquid-card rounded-3xl p-4 sm:p-6 space-y-6 animate-fade-in-up">
+            
+            <!-- Preview Media -->
+            <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                <div class="relative w-full sm:w-44 aspect-video rounded-2xl overflow-hidden border border-white/10 shrink-0 bg-zinc-900 group">
+                    <img 
+                        id="videoThumb"
+                        src="https://placehold.co/640x360/18181b/e4e4e7?text=Pratinjau+Video" 
+                        onerror="this.src='https://placehold.co/640x360/18181b/e4e4e7?text=YouTube+Preview'"
+                        alt="Thumbnail Video" 
+                        class="w-full h-full object-cover"
+                    />
+                    <!-- Durasi Badge -->
+                    <span id="videoDuration" class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-md text-[11px] font-medium text-white border border-white/10">
+                        03:45
+                    </span>
+                </div>
+
+                <div class="space-y-1.5 min-w-0 flex-1">
+                    <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                        <span>Media siap diproses</span>
+                    </div>
+                    <h2 id="videoTitle" class="text-base sm:text-lg font-semibold text-white leading-snug line-clamp-2">
+                        Nina Bobo — Lagu Pengantar Tidur (Versi Akustik Lembut)
+                    </h2>
+                    <p id="videoChannel" class="text-xs sm:text-sm text-zinc-400 flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-zinc-500" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
+                        </svg>
+                        <span>Nusantara Lullaby Official</span>
+                    </p>
+                </div>
+            </div>
+
+            <hr class="border-white/10" />
+
+            <!-- 4. Pengaturan Format & Kualitas -->
+            <div class="space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-400">Pilih Format</span>
+                    <!-- 5. Estimasi Ukuran File Dinamis -->
+                    <div class="text-xs text-zinc-400">
+                        Estimasi ukuran: <span id="fileSizeEstimate" class="font-semibold text-white tabular-nums">~28.4 MB</span>
+                    </div>
+                </div>
+
+                <!-- Tab Toggle MP4 / MP3 -->
+                <div class="grid grid-cols-2 p-1 rounded-2xl bg-black/40 border border-white/10">
+                    <button 
+                        type="button" 
+                        id="tabMp4"
+                        data-format="mp4"
+                        class="format-tab flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium transition-all bg-white/15 text-white shadow-sm border border-white/10"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                        </svg>
+                        <span>Video (MP4)</span>
+                    </button>
+                    <button 
+                        type="button" 
+                        id="tabMp3"
+                        data-format="mp3"
+                        class="format-tab flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium transition-all text-zinc-400 hover:text-zinc-200 border border-transparent"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
+                        </svg>
+                        <span>Audio (MP3)</span>
+                    </button>
+                </div>
+
+                <!-- Pilihan Kualitas (Di-render via JS sesuai tab) -->
+                <div class="space-y-2">
+                    <span id="qualityLabel" class="text-xs text-zinc-400">Kualitas Gambar</span>
+                    <div id="qualityGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <!-- Diisi secara dinamis oleh JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. Tombol Download & Area Simulasi Progress Bar -->
+            <div class="space-y-3 pt-1">
+                <button 
+                    type="button" 
+                    id="downloadBtn"
+                    class="w-full flex items-center justify-center gap-2.5 py-3.5 px-6 rounded-2xl text-sm sm:text-base font-semibold text-white bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 active:scale-[0.99] transition-all shadow-[0_10px_25px_-8px_rgba(56,189,248,0.5)] disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span id="downloadBtnText">Download MP4 (1080p)</span>
+                </button>
+
+                <!-- Simulasi Progress Bar -->
+                <div id="progressContainer" class="hidden space-y-2.5 p-4 rounded-2xl bg-black/35 border border-white/10">
+                    <div class="flex items-center justify-between text-xs">
+                        <span id="progressStatus" class="text-zinc-200 font-medium">Mempersiapkan berkas...</span>
+                        <span id="progressPercent" class="text-sky-300 font-semibold tabular-nums">0%</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div 
+                            id="progressBar" 
+                            class="h-full w-0 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 transition-all duration-200 ease-out"
+                        ></div>
+                    </div>
+                </div>
+
+                <!-- Pemberitahuan Prototipe Frontend (Muncul setelah selesai) -->
+                <div id="prototypeNotice" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-400/25 text-amber-200 text-xs sm:text-sm leading-relaxed space-y-1.5">
+                    <div class="flex items-center gap-2 font-semibold text-amber-300">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        </svg>
+                        <span>Simulasi Selesai — Prototipe Frontend</span>
+                    </div>
+                    <p class="text-amber-100/80">
+                        Ini adalah prototipe antarmuka (frontend) untuk demonstrasi alur kerja <strong>Unduhin Web</strong> dan belum terhubung ke server backend asli untuk mengambil atau mengonversi file dari YouTube.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Ringkas -->
+    <footer class="w-full max-w-2xl mx-auto text-center pt-10 pb-2 text-xs text-zinc-500 space-y-1">
+        <p>© 2026 Unduhin Web • Dibuat dengan estetika Liquid Glass.</p>
+        <p class="text-zinc-600">Gunakan secara bijak dan patuhi hak cipta konten.</p>
+    </footer>
+
+    <!-- Logika Interaktif JavaScript -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Referensi Elemen DOM
+            const linkForm = document.getElementById('linkForm');
+            const youtubeUrlInput = document.getElementById('youtubeUrl');
+            const pasteBtn = document.getElementById('pasteBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const demoNinaBtn = document.getElementById('demoNinaBtn');
+            const processBtn = document.getElementById('processBtn');
+            const processBtnText = document.getElementById('processBtnText');
+            const processBtnIcon = document.getElementById('processBtnIcon');
+            const processSpinner = document.getElementById('processSpinner');
+            const inlineFeedback = document.getElementById('inlineFeedback');
+
+            const resultSection = document.getElementById('resultSection');
+            const videoThumb = document.getElementById('videoThumb');
+            const videoTitle = document.getElementById('videoTitle');
+            const videoChannel = document.getElementById('videoChannel');
+            const videoDuration = document.getElementById('videoDuration');
+
+            const tabMp4 = document.getElementById('tabMp4');
+            const tabMp3 = document.getElementById('tabMp3');
+            const qualityLabel = document.getElementById('qualityLabel');
+            const qualityGrid = document.getElementById('qualityGrid');
+            const fileSizeEstimate = document.getElementById('fileSizeEstimate');
+
+            const downloadBtn = document.getElementById('downloadBtn');
+            const downloadBtnText = document.getElementById('downloadBtnText');
+            const progressContainer = document.getElementById('progressContainer');
+            const progressStatus = document.getElementById('progressStatus');
+            const progressPercent = document.getElementById('progressPercent');
+            const progressBar = document.getElementById('progressBar');
+            const prototypeNotice = document.getElementById('prototypeNotice');
+
+            // Data Konfigurasi Kualitas & Estimasi Ukuran (berbasis MB)
+            const FORMAT_OPTIONS = {
+                mp4: {
+                    label: 'Kualitas Gambar',
+                    items: [
+                        { id: '1080p', title: '1080p', sub: 'Full HD', sizeMB: 28.4 },
+                        { id: '720p', title: '720p', sub: 'HD', sizeMB: 14.8 },
+                        { id: '480p', title: '480p', sub: 'SD', sizeMB: 8.2 },
+                        { id: '360p', title: '360p', sub: 'Hemat', sizeMB: 4.5 },
+                    ]
+                },
+                mp3: {
+                    label: 'Kualitas Audio',
+                    items: [
+                        { id: '320kbps', title: '320 kbps', sub: 'Terbaik', sizeMB: 8.6 },
+                        { id: '192kbps', title: '192 kbps', sub: 'Standar', sizeMB: 5.2 },
+                        { id: '128kbps', title: '128 kbps', sub: 'Hemat', sizeMB: 3.4 },
+                    ]
+                }
+            };
+
+            // State Aplikasi
+            let currentFormat = 'mp4';
+            let selectedQualityId = '1080p';
+            let isDownloading = false;
+            let progressInterval = null;
+
+            // Data Demo
+            const DEMO_LINK = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ-nina-bobo';
+
+            // Helper: Tampilkan feedback inline
+            function showFeedback(message, type = 'info') {
+                inlineFeedback.textContent = message;
+                inlineFeedback.classList.remove('hidden', 'text-rose-300', 'bg-rose-500/10', 'border-rose-500/20', 'text-sky-300', 'bg-sky-500/10', 'border-sky-500/20');
+                if (type === 'error') {
+                    inlineFeedback.classList.add('text-rose-300', 'bg-rose-500/10', 'border-rose-500/20');
+                } else {
+                    inlineFeedback.classList.add('text-sky-300', 'bg-sky-500/10', 'border-sky-500/20');
+                }
+                setTimeout(() => {
+                    inlineFeedback.classList.add('hidden');
+                }, 4000);
+            }
+
+            // Helper: Validasi tautan YouTube sederhana
+            function isValidYouTubeUrl(url) {
+                if (!url) return false;
+                const pattern = /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+$/i;
+                return pattern.test(url.trim());
+            }
+
+            // Update visibilitas tombol clear
+            youtubeUrlInput.addEventListener('input', () => {
+                clearBtn.classList.toggle('hidden', youtubeUrlInput.value.trim() === '');
+            });
+
+            clearBtn.addEventListener('click', () => {
+                youtubeUrlInput.value = '';
+                clearBtn.classList.add('hidden');
+                youtubeUrlInput.focus();
+            });
+
+            // Tombol Tempel Clipboard (dengan fallback aman)
+            pasteBtn.addEventListener('click', async () => {
+                try {
+                    if (navigator.clipboard && navigator.clipboard.readText) {
+                        const text = await navigator.clipboard.readText();
+                        if (text) {
+                            youtubeUrlInput.value = text.trim();
+                            clearBtn.classList.remove('hidden');
+                            showFeedback('Tautan berhasil ditempel dari clipboard.', 'info');
+                            return;
+                        }
+                    }
+                    // Fallback jika izin clipboard dibatasi iframe
+                    youtubeUrlInput.focus();
+                    const success = document.execCommand('paste');
+                    if (!success) {
+                        showFeedback('Silakan tempel manual (Ctrl+V / tekan tahan) di kolom tautan.', 'info');
+                    }
+                } catch (err) {
+                    showFeedback('Izin clipboard dibatasi browser. Silakan tempel manual.', 'info');
+                }
+            });
+
+            // Tombol Cepat Demo: Nina Bobo
+            demoNinaBtn.addEventListener('click', () => {
+                youtubeUrlInput.value = DEMO_LINK;
+                clearBtn.classList.remove('hidden');
+                processLink(DEMO_LINK);
+            });
+
+            // Submit Form Proses Link
+            linkForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const url = youtubeUrlInput.value.trim();
+                if (!isValidYouTubeUrl(url)) {
+                    showFeedback('Masukkan tautan YouTube yang valid (mis. youtube.com atau youtu.be).', 'error');
+                    youtubeUrlInput.focus();
+                    return;
+                }
+                processLink(url);
+            });
+
+            // Simulasi Pemrosesan Link
+            function processLink(url) {
+                resetDownloadUI();
+
+                // State loading
+                processBtn.disabled = true;
+                processBtnText.textContent = 'Memproses...';
+                processBtnIcon.classList.add('hidden');
+                processSpinner.classList.remove('hidden');
+
+                setTimeout(() => {
+                    // Tentukan konten pratinjau (khusus demo Nina Bobo vs link umum)
+                    if (url.toLowerCase().includes('nina-bobo')) {
+                        videoThumb.src = 'https://placehold.co/640x360/0f172a/38bdf8?text=Nina+Bobo+%E2%80%A2+Akustik';
+                        videoTitle.textContent = 'Nina Bobo — Lagu Pengantar Tidur (Versi Akustik Lembut)';
+                        videoChannel.querySelector('span').textContent = 'Nusantara Lullaby Official';
+                        videoDuration.textContent = '03:45';
+                    } else {
+                        videoThumb.src = 'https://placehold.co/640x360/1e1b4b/c084fc?text=YouTube+Media+Ready';
+                        videoTitle.textContent = 'Contoh Video YouTube (Pratinjau Prototipe UI)';
+                        videoChannel.querySelector('span').textContent = 'Kreator YouTube Indonesia';
+                        videoDuration.textContent = '04:12';
+                    }
+
+                    // Tampilkan kartu hasil
+                    resultSection.classList.remove('hidden');
+                    resultSection.classList.remove('animate-fade-in-up');
+                    void resultSection.offsetWidth; // trigger reflow untuk animasi
+                    resultSection.classList.add('animate-fade-in-up');
+
+                    // Kembalikan tombol proses
+                    processBtn.disabled = false;
+                    processBtnText.textContent = 'Proses Link';
+                    processBtnIcon.classList.remove('hidden');
+                    processSpinner.classList.add('hidden');
+
+                    // Scroll halus di layar kecil
+                    resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 750);
+            }
+
+            // Render Pilihan Kualitas sesuai tab MP4 / MP3
+            function renderQualityOptions() {
+                const config = FORMAT_OPTIONS[currentFormat];
+                qualityLabel.textContent = config.label;
+
+                // Atur jumlah kolom responsif
+                if (currentFormat === 'mp4') {
+                    qualityGrid.className = 'grid grid-cols-2 sm:grid-cols-4 gap-2.5';
+                } else {
+                    qualityGrid.className = 'grid grid-cols-3 gap-2.5';
+                }
+
+                // Pastikan selectedQualityId valid untuk format aktif
+                const exists = config.items.some(item => item.id === selectedQualityId);
+                if (!exists) {
+                    selectedQualityId = config.items[0].id;
+                }
+
+                qualityGrid.innerHTML = '';
+
+                config.items.forEach(item => {
+                    const isActive = item.id === selectedQualityId;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `flex flex-col items-center justify-center py-2.5 px-3 rounded-2xl border text-center transition-all active:scale-95 ${
+                        isActive 
+                            ? 'bg-sky-500/15 border-sky-400/50 text-white shadow-[0_0_15px_rgba(56,189,248,0.15)]' 
+                            : 'bg-white/5 border-white/10 text-zinc-400 hover:bg-white/10 hover:text-zinc-200'
+                    }`;
+                    btn.innerHTML = `
+                        <span class="text-sm font-semibold">${item.title}</span>
+                        <span class="text-[11px] ${isActive ? 'text-sky-200' : 'text-zinc-500'}">${item.sub}</span>
+                    `;
+                    btn.addEventListener('click', () => {
+                        if (isDownloading) return;
+                        selectedQualityId = item.id;
+                        renderQualityOptions();
+                        updateEstimateAndButton();
+                    });
+                    qualityGrid.appendChild(btn);
+                });
+
+                updateEstimateAndButton();
+            }
+
+            // Update estimasi ukuran file & teks tombol Download
+            function updateEstimateAndButton() {
+                const config = FORMAT_OPTIONS[currentFormat];
+                const selectedItem = config.items.find(item => item.id === selectedQualityId) || config.items[0];
+                fileSizeEstimate.textContent = `~${selectedItem.sizeMB.toFixed(1)} MB`;
+                downloadBtnText.textContent = `Download ${currentFormat.toUpperCase()} (${selectedItem.title})`;
+            }
+
+            // Switching Tab MP4 / MP3
+            function switchFormat(format) {
+                if (isDownloading || currentFormat === format) return;
+                currentFormat = format;
+
+                const activeClasses = ['bg-white/15', 'text-white', 'shadow-sm', 'border-white/10'];
+                const inactiveClasses = ['text-zinc-400', 'hover:text-zinc-200', 'border-transparent'];
+
+                if (format === 'mp4') {
+                    tabMp4.classList.add(...activeClasses);
+                    tabMp4.classList.remove(...inactiveClasses);
+                    tabMp3.classList.remove(...activeClasses);
+                    tabMp3.classList.add(...inactiveClasses);
+                } else {
+                    tabMp3.classList.add(...activeClasses);
+                    tabMp3.classList.remove(...inactiveClasses);
+                    tabMp4.classList.remove(...activeClasses);
+                    tabMp4.classList.add(...inactiveClasses);
+                }
+
+                resetDownloadUI();
+                renderQualityOptions();
+            }
+
+            tabMp4.addEventListener('click', () => switchFormat('mp4'));
+            tabMp3.addEventListener('click', () => switchFormat('mp3'));
+
+            // Reset UI Simulasi Download
+            function resetDownloadUI() {
+                if (progressInterval) {
+                    clearInterval(progressInterval);
+                    progressInterval = null;
+                }
+                isDownloading = false;
+                downloadBtn.disabled = false;
+                progressContainer.classList.add('hidden');
+                prototypeNotice.classList.add('hidden');
+                progressBar.style.width = '0%';
+                progressPercent.textContent = '0%';
+                updateEstimateAndButton();
+            }
+
+            // Simulasi Progress Bar Realistis
+            downloadBtn.addEventListener('click', () => {
+                if (isDownloading) return;
+                isDownloading = true;
+                downloadBtn.disabled = true;
+                prototypeNotice.classList.add('hidden');
+                progressContainer.classList.remove('hidden');
+
+                let progress = 0;
+                progressBar.style.width = '0%';
+                progressPercent.textContent = '0%';
+                progressStatus.textContent = 'Mempersiapkan berkas...';
+
+                progressInterval = setInterval(() => {
+                    // Kenaikan progress realistis
+                    const step = Math.floor(Math.random() * 9) + 4;
+                    progress = Math.min(100, progress + step);
+
+                    progressBar.style.width = `${progress}%`;
+                    progressPercent.textContent = `${progress}%`;
+
+                    if (progress < 35) {
+                        progressStatus.textContent = 'Mempersiapkan berkas & metadata...';
+                    } else if (progress < 85) {
+                        progressStatus.textContent = `Mengonversi ke ${currentFormat.toUpperCase()} (${selectedQualityId})...`;
+                    } else if (progress < 100) {
+                        progressStatus.textContent = 'Menyelesaikan paket unduhan...';
+                    } else {
+                        clearInterval(progressInterval);
+                        progressInterval = null;
+                        progressStatus.textContent = 'Selesai (Simulasi)';
+                        isDownloading = false;
+                        downloadBtn.disabled = false;
+                        prototypeNotice.classList.remove('hidden');
+                    }
+                }, 180);
+            });
+
+            // Inisialisasi awal
+            renderQualityOptions();
+        });
+    </script>
+</body>
+</html>
